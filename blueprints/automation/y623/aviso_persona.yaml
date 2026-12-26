@@ -27,7 +27,9 @@ actions:
       title: Garaje
       message: Persona detectada
       data:
+        # Android reads image; iOS needs entity_id
         image: "/api/camera_proxy/{{ camara }}"
+        entity_id: "{{ camara }}"
 variables:
   camara: !input camara
 mode: single
