@@ -1,0 +1,33 @@
+blueprint:
+  name: Y623 · aviso de persona con foto
+  description: Notifica en el móvil cuando la cámara ve a una persona.
+  domain: automation
+  input:
+    evento:
+      name: Aviso de persona
+      selector:
+        entity: {filter: {integration: y623, domain: event}}
+    camara:
+      name: Cámara
+      selector:
+        entity: {filter: {integration: y623, domain: camera}}
+    movil:
+      name: Acción de notificación
+      description: Por ejemplo notify.mobile_app_iphone
+      selector: {text: {}}
+triggers:
+  - trigger: state
+    entity_id: !input evento
+    not_from: unavailable
+conditions:
+  - "{{ trigger.to_state.state not in ['unknown', 'unavailable'] }}"
+actions:
+  - action: !input movil
+    data:
+      title: Garaje
+      message: Persona detectada
+      data:
+        image: "/api/camera_proxy/{{ camara }}"
+variables:
+  camara: !input camara
+mode: single

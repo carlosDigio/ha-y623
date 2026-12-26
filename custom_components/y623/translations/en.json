@@ -1,0 +1,268 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Y623 camera",
+        "data": {
+          "name": "Name",
+          "host": "Camera address (VPN IP)",
+          "port": "API port",
+          "ha_url": "Home Assistant URL as seen by the camera (http://)",
+          "token": "API token (secrets/y623d.token)"
+        }
+      },
+      "reconfigure": {
+        "title": "Change connection",
+        "data": {
+          "host": "Camera address (VPN IP)",
+          "port": "API port",
+          "ha_url": "Home Assistant URL as seen by the camera (http://)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Invalid token",
+        "data": {
+          "token": "API token (secrets/y623d.token)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the camera.",
+      "invalid_auth": "Invalid token.",
+      "invalid_url": "Must start with http:// and be short."
+    },
+    "abort": {
+      "already_configured": "Already configured.",
+      "reauth_successful": "Token updated.",
+      "reconfigure_successful": "Connection updated."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "person": {
+        "name": "Person"
+      },
+      "video": {
+        "name": "Video"
+      },
+      "detector": {
+        "name": "Detector"
+      },
+      "recording_active": {
+        "name": "Recording"
+      },
+      "sd_present": {
+        "name": "SD card"
+      },
+      "sd_mounted": {
+        "name": "SD mounted"
+      },
+      "sd_writable": {
+        "name": "SD writable"
+      },
+      "alert": {
+        "name": "Alert"
+      }
+    },
+    "sensor": {
+      "health": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "error": "Error",
+          "privacy": "Privacy",
+          "warning": "Warning"
+        }
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "handshake": {
+        "name": "Last VPN handshake"
+      },
+      "latency": {
+        "name": "Latency"
+      },
+      "wifi": {
+        "name": "Wi-Fi signal"
+      },
+      "cpu": {
+        "name": "CPU"
+      },
+      "memory": {
+        "name": "Free RAM"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "ip": {
+        "name": "Local IP"
+      },
+      "vpn_ip": {
+        "name": "VPN IP"
+      },
+      "fps_now": {
+        "name": "Current FPS"
+      },
+      "skipped": {
+        "name": "Skipped frames"
+      },
+      "clients": {
+        "name": "RTSP clients"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "vpn_rx": {
+        "name": "VPN received"
+      },
+      "vpn_tx": {
+        "name": "VPN sent"
+      },
+      "sd_total": {
+        "name": "SD total"
+      },
+      "sd_free": {
+        "name": "SD free"
+      },
+      "sd_used": {
+        "name": "SD used"
+      },
+      "sd_used_pct": {
+        "name": "SD usage"
+      },
+      "segments": {
+        "name": "Segments"
+      },
+      "last_segment": {
+        "name": "Last segment"
+      },
+      "oldest_recording": {
+        "name": "Oldest recording"
+      },
+      "history": {
+        "name": "History span"
+      },
+      "write_errors": {
+        "name": "Write errors"
+      },
+      "monthly_usage": {
+        "name": "VPN data this month"
+      },
+      "silenced_until": {
+        "name": "Muted until"
+      }
+    },
+    "switch": {
+      "privacy": {
+        "name": "Privacy"
+      },
+      "surveillance": {
+        "name": "Person detection"
+      },
+      "notify": {
+        "name": "Notifications"
+      },
+      "recording": {
+        "name": "Recording"
+      },
+      "mic": {
+        "name": "Microphone"
+      },
+      "led": {
+        "name": "Blue LED"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "privacy": "Privacy",
+          "normal": "Normal",
+          "surveillance": "Surveillance",
+          "silent": "Silent surveillance"
+        }
+      },
+      "night": {
+        "name": "Night vision",
+        "state": {
+          "auto": "Auto",
+          "day": "Day",
+          "night": "Night"
+        }
+      },
+      "rec_mode": {
+        "name": "Recording type",
+        "state": {
+          "continuous": "Continuous",
+          "event": "Events only"
+        }
+      },
+      "quality": {
+        "name": "Video quality",
+        "state": {
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low"
+        }
+      }
+    },
+    "number": {
+      "threshold": {
+        "name": "Minimum confidence"
+      },
+      "interval_ms": {
+        "name": "Inference interval"
+      },
+      "frames_on": {
+        "name": "Frames to trigger"
+      },
+      "hold_s": {
+        "name": "Detection hold"
+      },
+      "segment_s": {
+        "name": "Segment length"
+      },
+      "fps": {
+        "name": "Maximum FPS"
+      },
+      "cooldown": {
+        "name": "Minimum time between alerts"
+      }
+    },
+    "button": {
+      "reboot": {
+        "name": "Restart camera"
+      },
+      "restart_video": {
+        "name": "Restart video"
+      },
+      "silence_15": {
+        "name": "Mute 15 minutes"
+      },
+      "silence_60": {
+        "name": "Mute 1 hour"
+      }
+    },
+    "camera": {
+      "camera_main": {
+        "name": "Camera"
+      },
+      "camera_sub": {
+        "name": "Low quality camera"
+      }
+    },
+    "event": {
+      "person_alert": {
+        "name": "Person alert",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "person": "Person"
+            }
+          }
+        }
+      }
+    }
+  }
+}

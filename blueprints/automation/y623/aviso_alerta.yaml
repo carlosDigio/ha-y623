@@ -1,0 +1,25 @@
+blueprint:
+  name: Y623 · cámara sin conexión o con fallo
+  description: Avisa si la cámara lleva más de 3 minutos sin responder o deja de grabar.
+  domain: automation
+  input:
+    alerta:
+      name: Alerta
+      selector:
+        entity: {filter: {integration: y623, domain: binary_sensor, device_class: problem}}
+    movil:
+      name: Acción de notificación
+      description: Por ejemplo notify.mobile_app_iphone
+      selector: {text: {}}
+triggers:
+  - trigger: state
+    entity_id: !input alerta
+    to: "on"
+    for: "00:01:00"
+actions:
+  - action: !input movil
+    data:
+      title: Garaje
+      message: >
+        Problema en la cámara: {{ state_attr(trigger.entity_id, 'problems') | join(', ') }}
+mode: single

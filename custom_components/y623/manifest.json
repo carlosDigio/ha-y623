@@ -1,0 +1,13 @@
+{
+  "domain": "y623",
+  "name": "Cámara Y623",
+  "codeowners": ["@carlosDigio"],
+  "config_flow": true,
+  "dependencies": ["ffmpeg", "http", "webhook"],
+  "after_dependencies": ["media_source", "stream"],
+  "documentation": "https://github.com/carlosDigio/ha-y623",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/carlosDigio/ha-y623/issues",
+  "version": "1.0.0"
+}

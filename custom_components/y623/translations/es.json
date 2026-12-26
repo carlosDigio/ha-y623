@@ -1,0 +1,268 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Añadir cámara Y623",
+        "data": {
+          "name": "Nombre",
+          "host": "Dirección de la cámara (IP de la VPN)",
+          "port": "Puerto de la API",
+          "ha_url": "URL de Home Assistant vista desde la cámara (http://)",
+          "token": "Clave de la API (secrets/y623d.token)"
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar conexión",
+        "data": {
+          "host": "Dirección de la cámara (IP de la VPN)",
+          "port": "Puerto de la API",
+          "ha_url": "URL de Home Assistant vista desde la cámara (http://)"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Clave no válida",
+        "data": {
+          "token": "Clave de la API (secrets/y623d.token)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se puede conectar con la cámara.",
+      "invalid_auth": "La clave no es válida.",
+      "invalid_url": "Debe empezar por http:// y ser corta."
+    },
+    "abort": {
+      "already_configured": "Esta cámara ya está añadida.",
+      "reauth_successful": "Clave actualizada.",
+      "reconfigure_successful": "Conexión actualizada."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "person": {
+        "name": "Persona"
+      },
+      "video": {
+        "name": "Vídeo"
+      },
+      "detector": {
+        "name": "Detector"
+      },
+      "recording_active": {
+        "name": "Grabando"
+      },
+      "sd_present": {
+        "name": "Tarjeta SD"
+      },
+      "sd_mounted": {
+        "name": "SD montada"
+      },
+      "sd_writable": {
+        "name": "SD escribible"
+      },
+      "alert": {
+        "name": "Alerta"
+      }
+    },
+    "sensor": {
+      "health": {
+        "name": "Estado",
+        "state": {
+          "ok": "Correcto",
+          "error": "Error",
+          "privacy": "Privacidad",
+          "warning": "Advertencia"
+        }
+      },
+      "last_boot": {
+        "name": "Último arranque"
+      },
+      "handshake": {
+        "name": "Último handshake VPN"
+      },
+      "latency": {
+        "name": "Latencia"
+      },
+      "wifi": {
+        "name": "Señal Wi-Fi"
+      },
+      "cpu": {
+        "name": "CPU"
+      },
+      "memory": {
+        "name": "RAM libre"
+      },
+      "temperature": {
+        "name": "Temperatura"
+      },
+      "ip": {
+        "name": "IP local"
+      },
+      "vpn_ip": {
+        "name": "IP VPN"
+      },
+      "fps_now": {
+        "name": "FPS actuales"
+      },
+      "skipped": {
+        "name": "Fotogramas perdidos"
+      },
+      "clients": {
+        "name": "Clientes RTSP"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "vpn_rx": {
+        "name": "VPN recibido"
+      },
+      "vpn_tx": {
+        "name": "VPN enviado"
+      },
+      "sd_total": {
+        "name": "SD total"
+      },
+      "sd_free": {
+        "name": "SD libre"
+      },
+      "sd_used": {
+        "name": "SD usada"
+      },
+      "sd_used_pct": {
+        "name": "SD ocupación"
+      },
+      "segments": {
+        "name": "Fragmentos grabados"
+      },
+      "last_segment": {
+        "name": "Último fragmento"
+      },
+      "oldest_recording": {
+        "name": "Grabación más antigua"
+      },
+      "history": {
+        "name": "Historial disponible"
+      },
+      "write_errors": {
+        "name": "Errores de escritura"
+      },
+      "monthly_usage": {
+        "name": "Datos VPN este mes"
+      },
+      "silenced_until": {
+        "name": "Avisos silenciados hasta"
+      }
+    },
+    "switch": {
+      "privacy": {
+        "name": "Privacidad"
+      },
+      "surveillance": {
+        "name": "Detección de personas"
+      },
+      "notify": {
+        "name": "Notificaciones"
+      },
+      "recording": {
+        "name": "Grabación"
+      },
+      "mic": {
+        "name": "Micrófono"
+      },
+      "led": {
+        "name": "LED azul"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Modo",
+        "state": {
+          "privacy": "Privacidad",
+          "normal": "Normal",
+          "surveillance": "Vigilancia",
+          "silent": "Vigilancia silenciosa"
+        }
+      },
+      "night": {
+        "name": "Visión nocturna",
+        "state": {
+          "auto": "Automática",
+          "day": "Día",
+          "night": "Noche"
+        }
+      },
+      "rec_mode": {
+        "name": "Tipo de grabación",
+        "state": {
+          "continuous": "Continua",
+          "event": "Solo con personas"
+        }
+      },
+      "quality": {
+        "name": "Calidad de vídeo",
+        "state": {
+          "high": "Alta",
+          "medium": "Media",
+          "low": "Baja"
+        }
+      }
+    },
+    "number": {
+      "threshold": {
+        "name": "Confianza mínima"
+      },
+      "interval_ms": {
+        "name": "Intervalo de análisis"
+      },
+      "frames_on": {
+        "name": "Fotogramas para activar"
+      },
+      "hold_s": {
+        "name": "Retención de detección"
+      },
+      "segment_s": {
+        "name": "Duración de fragmento"
+      },
+      "fps": {
+        "name": "FPS máximos"
+      },
+      "cooldown": {
+        "name": "Intervalo mínimo entre avisos"
+      }
+    },
+    "button": {
+      "reboot": {
+        "name": "Reiniciar cámara"
+      },
+      "restart_video": {
+        "name": "Reiniciar vídeo"
+      },
+      "silence_15": {
+        "name": "Silenciar 15 minutos"
+      },
+      "silence_60": {
+        "name": "Silenciar 1 hora"
+      }
+    },
+    "camera": {
+      "camera_main": {
+        "name": "Cámara"
+      },
+      "camera_sub": {
+        "name": "Cámara baja calidad"
+      }
+    },
+    "event": {
+      "person_alert": {
+        "name": "Aviso de persona",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "person": "Persona"
+            }
+          }
+        }
+      }
+    }
+  }
+}
