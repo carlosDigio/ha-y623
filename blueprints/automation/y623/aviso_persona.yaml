@@ -37,9 +37,14 @@ actions:
   - action: !input movil
     data:
       title: Garaje
-      message: Persona detectada
+      message: "[{{ now().strftime('%H:%M') }}] Persona detectada"
       data:
         image: /media/local/y623_persona.jpg
+        # iOS: explicit attachment, so the collapsed banner gets a thumbnail
+        attachment:
+          url: /media/local/y623_persona.jpg
+          content-type: jpeg
+          hide-thumbnail: false
 variables:
   carpeta: !input carpeta
 mode: single
