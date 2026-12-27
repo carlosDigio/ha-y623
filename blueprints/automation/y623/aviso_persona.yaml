@@ -40,8 +40,8 @@ actions:
       message: "[{{ now().strftime('%H:%M') }}] Persona detectada"
       data:
         image: /media/local/y623_persona.jpg
-        # tapping opens the live camera (url: iOS, clickAction: Android)
-        url: "/?more-info-entity-id={{ camara }}"
+        # tapping opens the live camera; iOS reads url (native player), Android clickAction
+        url: "homeassistant://camera/?entityId={{ camara }}"
         clickAction: "/?more-info-entity-id={{ camara }}"
         # iOS: explicit attachment, so the collapsed banner gets a thumbnail
         attachment:
