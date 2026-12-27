@@ -49,5 +49,6 @@ actions:
           content-type: jpeg
           hide-thumbnail: false
 variables:
+  camara: !input camara
   carpeta: !input carpeta
 mode: single

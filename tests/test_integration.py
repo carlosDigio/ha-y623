@@ -6,6 +6,7 @@ import pytest
 
 from freezegun.api import FrozenDateTimeFactory
 from pytest_homeassistant_custom_component.common import (
+    async_mock_service,
     MockConfigEntry,
     async_fire_time_changed,
 )
@@ -273,5 +274,36 @@ async def test_blueprints(hass: HomeAssistant, name, inputs) -> None:
         await hass.async_block_till_done()
         states = hass.states.async_all("automation")
         assert [s.state for s in states] == ["on"]
+    finally:
+        target.unlink()
+
+
+async def test_person_blueprint_payload(hass: HomeAssistant) -> None:
+    """Run the automation: loading alone does not catch undefined variables."""
+    name = "aviso_persona"
+    source = Path(__file__).parents[1] / f"blueprints/automation/y623/{name}.yaml"
+    target = Path(hass.config.path(f"blueprints/automation/y623/{name}.yaml"))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source.read_text())
+    stills = async_mock_service(hass, "camera", "snapshot")
+    sent = async_mock_service(hass, "notify", "phone")
+    hass.states.async_set("event.a", "unknown")
+    try:
+        assert await async_setup_component(
+            hass,
+            "automation",
+            {"automation": {"alias": name, "use_blueprint": {
+                "path": f"y623/{name}.yaml",
+                "input": {"evento": "event.a", "camara": "camera.a",
+                          "movil": "notify.phone"}}}},
+        )
+        await hass.async_block_till_done()
+        hass.states.async_set("event.a", "2026-12-27T20:00:00+00:00")
+        await hass.async_block_till_done()
+        assert stills[0].data["filename"] == "/media/y623_persona.jpg"
+        data = sent[0].data["data"]
+        assert data["url"] == "homeassistant://camera/?entityId=camera.a"
+        assert data["clickAction"] == "/?more-info-entity-id=camera.a"
+        assert sent[0].data["message"].endswith("] Persona detectada")
     finally:
         target.unlink()
