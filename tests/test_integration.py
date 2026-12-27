@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.y623.audio import extract_alaw
 from custom_components.y623.const import CONF_HA_URL, CONF_WEBHOOK_ID, DOMAIN
 from custom_components.y623.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.components import media_source
@@ -115,9 +116,11 @@ async def test_entities_and_controls(hass: HomeAssistant, camera) -> None:
     await call(hass, "switch", "turn_off", "mic")
     await call(hass, "number", "set_value", "threshold", value=60)
     await call(hass, "number", "set_value", "fps", value=12)
+    await call(hass, "number", "set_value", "mic_gain", value=24)
     await call(hass, "select", "select_option", "rec_mode", option="event")
     await call(hass, "select", "select_option", "night", option="night")
     ctl = camera.read("tmp/y623/ctl")
+    assert "gain=24" in ctl
     assert "mic=0" in ctl and "fps=12" in ctl and "event=1" in ctl
     assert "threshold=60" in camera.read("tmp/y623/persond.ctl")
     assert camera.read("tmp/camrtsp.ctl") == "mode=night\n"
@@ -307,3 +310,22 @@ async def test_person_blueprint_payload(hass: HomeAssistant) -> None:
         assert sent[0].data["message"].endswith("] Persona detectada")
     finally:
         target.unlink()
+
+
+def test_sound_is_aligned_to_the_video(tmp_path) -> None:
+    def packet(pts: int, data: bytes) -> bytes:
+        pes = b"\x00\x00\x01\xbd\x00" + bytes([len(data) + 8, 0x80, 0x80, 5]) + bytes([
+            0x21 | (pts >> 29 & 14), pts >> 22 & 255, (pts >> 14 | 1) & 255,
+            pts >> 7 & 255, (pts << 1 | 1) & 255,
+        ]) + data
+        pad = 184 - len(pes)
+        stuffing = bytes([pad - 1, 0]) + b"\xff" * (pad - 2)
+        return b"\x47\x41\x02\x30" + stuffing + pes
+
+    source, target = tmp_path / "a.ts", tmp_path / "a.alaw"
+    source.write_bytes(b"\x47\x00\x00\x10" + bytes(184))
+    assert not extract_alaw(source, target) and not target.exists()
+    # 20 ms at the start, then 20 ms one second later (microphone was off)
+    source.write_bytes(packet(9000, b"a" * 160) + packet(99000, b"b" * 160))
+    assert extract_alaw(source, target)
+    assert target.read_bytes() == b"a" * 160 + b"\xd5" * 7840 + b"b" * 160

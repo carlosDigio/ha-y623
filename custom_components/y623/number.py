@@ -35,6 +35,7 @@ NUMBERS = (
     _number("hold_s", 1, 120, 1, UnitOfTime.SECONDS),
     _number("segment_s", 60, 900, 30, UnitOfTime.SECONDS),
     _number("fps", 5, 30, 1, "fps"),
+    _number("mic_gain", 0, 31, 1, None),
 )
 
 
@@ -57,8 +58,14 @@ class Y623Number(Y623Entity, NumberEntity):
         self.entity_description = description
 
     @property
-    def native_value(self) -> int:
-        return self.cfg[self.entity_description.key]
+    def native_value(self) -> int | None:
+        key = self.entity_description.key
+        value = self.cfg.get(key)
+        if key == "mic_gain" and (value is None or value < 0):
+            # never set: show the gain the codec is using, if known
+            value = self.coordinator.data.get("mic_gain", -1)
+            return value if value >= 0 else None
+        return value
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set(**{self.entity_description.key: int(value)})

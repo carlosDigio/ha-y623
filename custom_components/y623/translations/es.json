@@ -228,6 +228,9 @@
       },
       "cooldown": {
         "name": "Intervalo mínimo entre avisos"
+      },
+      "mic_gain": {
+        "name": "Ganancia del micrófono"
       }
     },
     "button": {

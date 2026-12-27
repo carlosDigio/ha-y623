@@ -1,7 +1,8 @@
 """Browse and play the SD card recordings.
 
 Browsers cannot play MPEG-TS, so a segment is fetched from the camera only when
-asked for and remuxed (no re-encoding) to MP4 inside Home Assistant.
+asked for and remuxed to MP4 inside Home Assistant. The video is copied; the
+sound, if any, is converted to AAC.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .api import Y623Error
+from .audio import RATE, extract_alaw
 from .const import DOMAIN
 
 PAGE = 50
@@ -149,15 +151,23 @@ class RecordingView(HomeAssistantView):
             return target
         source = target.with_suffix(".ts")
         part = target.with_suffix(".part")
+        sound = target.with_suffix(".alaw")
         try:
             handle = await run(source.open, "wb")
             try:
                 await coordinator.api.download(segment, handle)
             finally:
                 await run(handle.close)
+            audio_args = ()
+            if await run(extract_alaw, source, sound):
+                audio_args = (
+                    "-f", "alaw", "-ar", str(RATE), "-ac", "1", "-i", str(sound),
+                    "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "32k",
+                )
             process = await asyncio.create_subprocess_exec(
                 get_ffmpeg_manager(self.hass).binary,
-                "-v", "error", "-y", "-i", str(source), "-c", "copy",
+                "-v", "error", "-y", "-i", str(source), *audio_args,
+                "-c:v", "copy",
                 "-movflags", "+faststart", "-f", "mp4", str(part),
             )
             if await process.wait():
@@ -166,6 +176,7 @@ class RecordingView(HomeAssistantView):
         finally:
             await run(lambda: source.unlink(missing_ok=True))
             await run(lambda: part.unlink(missing_ok=True))
+            await run(lambda: sound.unlink(missing_ok=True))
         await run(self._trim)
         return target
 

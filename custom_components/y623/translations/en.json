@@ -228,6 +228,9 @@
       },
       "cooldown": {
         "name": "Minimum time between alerts"
+      },
+      "mic_gain": {
+        "name": "Microphone gain"
       }
     },
     "button": {
