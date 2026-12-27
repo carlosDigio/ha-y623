@@ -43,6 +43,8 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.pushed_person = False
         self.cooldown_s = 60
         self.silenced_until: datetime | None = None
+        # monotonic time of the last alert: older cached stills are stale
+        self.alert_at = 0.0
         self._last_notified: datetime | None = None
         self._last_push: datetime | None = None
         self._seen_person_last: int | None = None
@@ -110,6 +112,7 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             return
         self._last_notified = now
+        self.alert_at = time.monotonic()
         async_dispatcher_send(
             self.hass, SIGNAL_PERSON.format(self.config_entry.entry_id)
         )

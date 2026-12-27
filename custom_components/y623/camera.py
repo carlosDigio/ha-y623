@@ -54,10 +54,15 @@ class Y623Camera(Y623Entity, Camera):
             self._image = None
             return None
         # dashboards ask every few seconds; each still costs mobile data
-        if not self._image or time.monotonic() - self._image_at > STILL_CACHE_SECONDS:
+        if (
+            not self._image
+            or self._image_at < self.coordinator.alert_at
+            or time.monotonic() - self._image_at > STILL_CACHE_SECONDS
+        ):
+            started = time.monotonic()
             image = await ffmpeg.async_get_image(
                 self.hass, f"-rtsp_transport tcp -i {self._url}"
             )
             if image:
-                self._image, self._image_at = image, time.monotonic()
+                self._image, self._image_at = image, started
         return self._image

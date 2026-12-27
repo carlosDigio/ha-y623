@@ -15,6 +15,11 @@ blueprint:
       name: Acción de notificación
       description: Por ejemplo notify.mobile_app_iphone
       selector: {text: {}}
+    carpeta:
+      name: Carpeta multimedia
+      description: La carpeta «local» de Multimedia en el servidor
+      default: /config/media
+      selector: {text: {}}
 triggers:
   - trigger: state
     entity_id: !input evento
@@ -22,14 +27,19 @@ triggers:
 conditions:
   - "{{ trigger.to_state.state not in ['unknown', 'unavailable'] }}"
 actions:
+  # A still taken now, saved in the authenticated media folder
+  - action: camera.snapshot
+    target:
+      entity_id: !input camara
+    data:
+      filename: "{{ carpeta }}/y623_persona.jpg"
+    continue_on_error: true
   - action: !input movil
     data:
       title: Garaje
       message: Persona detectada
       data:
-        # Android reads image; iOS needs entity_id
-        image: "/api/camera_proxy/{{ camara }}"
-        entity_id: "{{ camara }}"
+        image: /media/local/y623_persona.jpg
 variables:
-  camara: !input camara
+  carpeta: !input carpeta
 mode: single

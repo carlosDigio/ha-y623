@@ -231,6 +231,10 @@ async def test_camera(
         freezer.tick(61)
         await async_get_image(hass, entity_id)
         assert grab.call_count == 2
+        freezer.tick(1)
+        hass.config_entries.async_entries("y623")[0].runtime_data.async_notify_person()
+        await async_get_image(hass, entity_id)
+        assert grab.call_count == 3  # an alert makes the cached still stale
     assert await async_get_stream_source(hass, entity_id) == "rtsp://127.0.0.1:554/main"
     await call(hass, "switch", "turn_on", "privacy")
     with pytest.raises(HomeAssistantError):  # HA refuses a camera that is off
