@@ -18,7 +18,7 @@ blueprint:
     carpeta:
       name: Carpeta multimedia
       description: La carpeta «local» de Multimedia en el servidor
-      default: /config/media
+      default: /media
       selector: {text: {}}
 triggers:
   - trigger: state
