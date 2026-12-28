@@ -62,6 +62,9 @@
       },
       "alert": {
         "name": "Alert"
+      },
+      "phone": {
+        "name": "Connected"
       }
     },
     "sensor": {
@@ -231,6 +234,9 @@
       },
       "mic_gain": {
         "name": "Microphone gain"
+      },
+      "phone_wait": {
+        "name": "Wait to recognize phones"
       }
     },
     "button": {
@@ -265,6 +271,56 @@
             }
           }
         }
+      },
+      "known_person": {
+        "name": "Known person",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "known": "Known"
+            }
+          },
+          "phones": {
+            "name": "Phones"
+          }
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "phone": {
+      "entry_type": "Known phone",
+      "initiate_flow": {
+        "user": "Add phone",
+        "reconfigure": "Change phone"
+      },
+      "step": {
+        "user": {
+          "title": "Add phone",
+          "description": "While this phone is on the camera's Wi-Fi, detecting a person sends no alert. On an iPhone: Settings → Wi-Fi → (i) of that network → Private Wi-Fi Address: Fixed, and copy the address.",
+          "data": {
+            "name": "Name",
+            "address": "Wi-Fi address (MAC) or IP"
+          }
+        },
+        "reconfigure": {
+          "title": "Change phone",
+          "description": "While this phone is on the camera's Wi-Fi, detecting a person sends no alert. On an iPhone: Settings → Wi-Fi → (i) of that network → Private Wi-Fi Address: Fixed, and copy the address.",
+          "data": {
+            "name": "Name",
+            "address": "Wi-Fi address (MAC) or IP"
+          }
+        }
+      },
+      "error": {
+        "invalid_address": "Enter a MAC (a2:11:22:33:44:55) or an IP (192.168.0.20).",
+        "duplicate": "That phone is already on the list.",
+        "empty_name": "Enter a name."
+      },
+      "abort": {
+        "reconfigure_successful": "Phone updated.",
+        "too_many": "The camera takes 10 phones at most.",
+        "old_firmware": "The camera needs a firmware version that recognizes phones."
       }
     }
   }

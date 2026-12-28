@@ -11,13 +11,15 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import OFFLINE_AFTER
+from .const import CONF_ADDRESS, DOMAIN, OFFLINE_AFTER, SUBENTRY_PHONE
 from .coordinator import Y623ConfigEntry, Y623Coordinator
 from .entity import Y623Entity
 
@@ -82,6 +84,10 @@ async def async_setup_entry(
         [Y623BinarySensor(coordinator, d) for d in SENSORS]
         + [Y623Alert(coordinator)]
     )
+    for phone in entry.get_subentries_of_type(SUBENTRY_PHONE):
+        async_add_entities(
+            [Y623Phone(coordinator, phone)], config_subentry_id=phone.subentry_id
+        )
 
 
 class Y623BinarySensor(Y623Entity, BinarySensorEntity):
@@ -134,3 +140,35 @@ class Y623Alert(Y623Entity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         return {"problems": self._problems()}
+
+
+class Y623Phone(Y623Entity, BinarySensorEntity):
+    """On while the camera hears a known phone on its Wi-Fi."""
+
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+
+    def __init__(self, coordinator: Y623Coordinator, phone: ConfigSubentry) -> None:
+        super().__init__(coordinator, "phone")
+        unique = f"{coordinator.config_entry.unique_id}_{phone.subentry_id}"
+        self._address = phone.data[CONF_ADDRESS]
+        self._attr_unique_id = f"{unique}_phone"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, unique)},
+            name=phone.title,
+        )
+
+    @property
+    def _age(self) -> int | None:
+        """Seconds since it was heard, -1 if never, None if not reported."""
+        for phone in self.coordinator.data.get("phones", []):
+            if phone["address"] == self._address:
+                return phone["age"]
+        return None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._age is not None
+
+    @property
+    def is_on(self) -> bool:
+        return 0 <= (-1 if self._age is None else self._age) <= 90

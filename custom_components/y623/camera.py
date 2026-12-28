@@ -8,10 +8,11 @@ from homeassistant.components import ffmpeg
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.components.stream import CONF_RTSP_TRANSPORT
 from homeassistant.const import CONF_HOST
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DEFAULT_RTSP_PORT, STILL_CACHE_SECONDS
+from .const import DEFAULT_RTSP_PORT, SIGNAL_DETECTION, STILL_CACHE_SECONDS
 from .coordinator import Y623ConfigEntry, Y623Coordinator
 from .entity import Y623Entity
 
@@ -39,6 +40,26 @@ class Y623Camera(Y623Entity, Camera):
         self._attr_entity_registry_enabled_default = path == "main"
         self._image: bytes | None = None
         self._image_at = 0.0
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if not self._url.endswith("/main"):
+            return
+
+        @callback
+        def grab() -> None:
+            """Keep a picture of the detection while the phones are checked."""
+            self.coordinator.config_entry.async_create_background_task(
+                self.hass, self.async_camera_image(), "y623 detection still"
+            )
+
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                SIGNAL_DETECTION.format(self.coordinator.config_entry.entry_id),
+                grab,
+            )
+        )
 
     @property
     def is_on(self) -> bool:

@@ -30,6 +30,11 @@ PLATFORMS = [
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
+async def _async_reload(hass: HomeAssistant, entry: Y623ConfigEntry) -> None:
+    """A phone was added, changed or removed, or the connection changed."""
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(RecordingView(hass))
     return True
@@ -42,6 +47,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: Y623ConfigEntry) -> bool
         entry.data[CONF_PORT],
         entry.data[CONF_TOKEN],
     )
+    # before the phone list is read, so a change during the setup is not lost
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
     coordinator = Y623Coordinator(hass, entry, api)
 
     async def handle_webhook(

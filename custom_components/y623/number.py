@@ -46,7 +46,11 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     async_add_entities(
-        [Y623Number(coordinator, d) for d in NUMBERS] + [Y623Cooldown(coordinator)]
+        [Y623Number(coordinator, d) for d in NUMBERS] + [
+            Y623LocalNumber(coordinator, "cooldown", "cooldown_s", 600, 10),
+            # above 45 s the picture of the detection would no longer be cached
+            Y623LocalNumber(coordinator, "phone_wait", "phone_wait_s", 45, 1),
+        ]
     )
 
 
@@ -71,29 +75,32 @@ class Y623Number(Y623Entity, NumberEntity):
         await self.coordinator.async_set(**{self.entity_description.key: int(value)})
 
 
-class Y623Cooldown(Y623Entity, RestoreNumber):
-    """Minimum time between two notifications (kept in Home Assistant)."""
+class Y623LocalNumber(Y623Entity, RestoreNumber):
+    """Seconds used by the notification rules (kept in Home Assistant)."""
 
     _attr_native_min_value = 0
-    _attr_native_max_value = 600
-    _attr_native_step = 10
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
 
-    def __init__(self, coordinator: Y623Coordinator) -> None:
-        super().__init__(coordinator, "cooldown")
+    def __init__(
+        self, coordinator: Y623Coordinator, key: str, field: str, high: int, step: int
+    ) -> None:
+        super().__init__(coordinator, key)
+        self._field = field
+        self._attr_native_max_value = high
+        self._attr_native_step = step
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         last = await self.async_get_last_number_data()
         if last and last.native_value is not None:
-            self.coordinator.cooldown_s = int(last.native_value)
+            setattr(self.coordinator, self._field, int(last.native_value))
 
     @property
     def native_value(self) -> int:
-        return self.coordinator.cooldown_s
+        return getattr(self.coordinator, self._field)
 
     async def async_set_native_value(self, value: float) -> None:
-        self.coordinator.cooldown_s = int(value)
+        setattr(self.coordinator, self._field, int(value))
         self.async_write_ha_state()

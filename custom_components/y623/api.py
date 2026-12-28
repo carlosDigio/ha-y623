@@ -57,6 +57,10 @@ class Y623Api:
         }
         return await self._request("POST", "/api/config", data=data)
 
+    async def phones(self) -> list[dict[str, Any]]:
+        """Known phones; the camera keeps looking for them for 10 s."""
+        return (await self._request("GET", "/api/phones"))["phones"]
+
     async def reboot(self) -> None:
         await self._request("POST", "/api/reboot")
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta
 import logging
 import time
@@ -15,7 +16,19 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import Y623Api, Y623AuthError, Y623Error
-from .const import CONF_HA_URL, CONF_WEBHOOK_ID, DOMAIN, SIGNAL_PERSON, UPDATE_INTERVAL
+from .const import (
+    CONF_ADDRESS,
+    CONF_HA_URL,
+    CONF_WEBHOOK_ID,
+    DOMAIN,
+    PHONE_POLL_S,
+    PHONE_RECENT_S,
+    SIGNAL_DETECTION,
+    SIGNAL_KNOWN,
+    SIGNAL_PERSON,
+    SUBENTRY_PHONE,
+    UPDATE_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +58,13 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.silenced_until: datetime | None = None
         # monotonic time of the last alert: older cached stills are stale
         self.alert_at = 0.0
+        # known phones: address as the camera knows it -> name
+        self.phones: dict[str, str] = {
+            sub.data[CONF_ADDRESS]: sub.title
+            for sub in entry.get_subentries_of_type(SUBENTRY_PHONE)
+        }
+        self.phone_wait_s = 20
+        self._phone_check: asyncio.Task[None] | None = None
         self._last_notified: datetime | None = None
         self._last_push: datetime | None = None
         self._seen_person_last: int | None = None
@@ -62,9 +82,13 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             data = await self.api.status()
             self.latency_ms = round((time.monotonic() - start) * 1000)
-            # the camera forgets the hook if it cannot persist its settings
-            if data["config"].get("hook") != self.hook_url:
-                data["config"] = await self.api.set_config(hook=self.hook_url)
+            # the camera forgets these if it cannot persist its settings
+            wanted = {"hook": self.hook_url}
+            if "phones" in data["config"]:  # firmware with known phones
+                wanted["phones"] = ",".join(self.phones)
+            changes = {k: v for k, v in wanted.items() if data["config"].get(k) != v}
+            if changes:
+                data["config"] = await self.api.set_config(**changes)
         except Y623AuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except Y623Error as err:
@@ -98,24 +122,84 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         if present:
             self.async_notify_person()
 
-    @callback
-    def async_notify_person(self) -> None:
-        """Fire the event entity unless notifications are off, muted or too close."""
+    def _may_notify(self) -> bool:
+        """False while notifications are off, muted or too close."""
         now = dt_util.utcnow()
         config = (self.data or {}).get("config", {})
         if config.get("privacy") or not config.get("notify", 1):
-            return
+            return False
         if self.silenced_until and now < self.silenced_until:
-            return
-        if self._last_notified and now - self._last_notified < timedelta(
+            return False
+        return not self._last_notified or now - self._last_notified >= timedelta(
             seconds=self.cooldown_s
-        ):
-            return
-        self._last_notified = now
-        self.alert_at = time.monotonic()
-        async_dispatcher_send(
-            self.hass, SIGNAL_PERSON.format(self.config_entry.entry_id)
         )
+
+    @callback
+    def _send(self, signal: str, *args: Any) -> None:
+        async_dispatcher_send(
+            self.hass, signal.format(self.config_entry.entry_id), *args
+        )
+
+    @callback
+    def async_notify_person(self) -> None:
+        """Alert about a person, unless a known phone turns out to be there."""
+        if not self._may_notify():
+            return
+        if self._phone_check and not self._phone_check.done():
+            return
+        self.alert_at = time.monotonic()
+        if not self.phones:
+            self._alert()
+            return
+        # take the picture now: the person may be gone when the wait ends
+        self._send(SIGNAL_DETECTION)
+        self._phone_check = self.config_entry.async_create_background_task(
+            self.hass, self._async_check_phones(), "y623 known phones"
+        )
+
+    @callback
+    def _alert(self) -> None:
+        self._last_notified = dt_util.utcnow()
+        self._send(SIGNAL_PERSON)
+
+    async def _async_check_phones(self) -> None:
+        """Look for a known phone for a while. Any failure ends in an alert."""
+        found: list[str] = []
+        try:
+            found = await self._async_find_phones()
+        except Exception:
+            _LOGGER.exception("Known phone check failed, alerting")
+        if found:
+            _LOGGER.debug("Person detected, known phones here: %s", found)
+            self._send(SIGNAL_KNOWN, found)
+        elif self._may_notify():
+            self._alert()
+
+    async def _async_find_phones(self) -> list[str]:
+        loop = self.hass.loop
+        deadline = loop.time() + self.phone_wait_s
+        while True:
+            try:
+                async with asyncio.timeout_at(max(deadline, loop.time() + 3)):
+                    phones = await self.api.phones()
+            except (Y623Error, TimeoutError) as err:
+                _LOGGER.debug("Known phones not available: %s", err)
+            else:
+                if self.data:
+                    self.data["phones"] = phones
+                    self.async_update_listeners()
+                found = [
+                    self.phones[phone["address"]]
+                    for phone in phones
+                    if phone["address"] in self.phones
+                    and 0 <= phone["age"] <= PHONE_RECENT_S
+                ]
+                if found:
+                    return found
+            left = deadline - loop.time()
+            if left <= 0:
+                return []
+            await asyncio.sleep(min(PHONE_POLL_S, left))
 
     @callback
     def async_silence(self, minutes: int) -> None:

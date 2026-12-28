@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from custom_components.y623.api import Y623Error
 from custom_components.y623.audio import extract_alaw
 from custom_components.y623.const import CONF_HA_URL, CONF_WEBHOOK_ID, DOMAIN
 from custom_components.y623.diagnostics import async_get_config_entry_diagnostics
@@ -329,3 +330,168 @@ def test_sound_is_aligned_to_the_video(tmp_path) -> None:
     source.write_bytes(packet(9000, b"a" * 160) + packet(99000, b"b" * 160))
     assert extract_alaw(source, target)
     assert target.read_bytes() == b"a" * 160 + b"\xd5" * 7840 + b"b" * 160
+
+
+PHONE = "a2:11:22:33:44:55"
+
+
+async def add_phone(hass, entry, name=" Carlos ", address="A2-11-22-33-44-55"):
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "phone"), context={"source": SOURCE_USER}
+    )
+    if result["type"] is not FlowResultType.FORM:
+        return result
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_NAME: name, "address": address}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return result
+
+
+async def finish_check(hass, entry) -> None:
+    await entry.runtime_data._phone_check
+    await hass.async_block_till_done()
+
+
+async def test_phone_list(hass: HomeAssistant, camera) -> None:
+    camera.start()
+    entry = await setup_entry(hass, camera)
+    for bad in ("hello", "a2:11:22:33:44", "01:00:5e:00:00:01", "300.1.1.1", "0.0.0.0"):
+        assert (await add_phone(hass, entry, address=bad))["errors"] == {
+            "address": "invalid_address"
+        }
+    assert (await add_phone(hass, entry))["type"] is FlowResultType.CREATE_ENTRY
+    assert (await add_phone(hass, entry, "Otro"))["errors"] == {"address": "duplicate"}
+    await add_phone(hass, entry, "Ana", "192.168.0.30")
+    coordinator = entry.runtime_data
+    assert coordinator.phones == {PHONE: "Carlos", "192.168.0.30": "Ana"}
+    assert coordinator.data["config"]["phones"] == f"{PHONE},192.168.0.30"
+    assert f"phones={PHONE},192.168.0.30\n" in camera.read("tmp/y623/settings")
+    assert hass.states.get("binary_sensor.carlos_connected").state == "off"
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert PHONE not in str(diagnostics)
+
+    # change one, then remove both: the camera follows
+    ana = next(s for s in entry.subentries.values() if s.title == "Ana")
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "phone"),
+        context={"source": "reconfigure", "subentry_id": ana.subentry_id},
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {CONF_NAME: "Ana", "address": "192.168.0.31"}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.data["config"]["phones"] == f"{PHONE},192.168.0.31"
+    for subentry_id in list(entry.subentries):
+        hass.config_entries.async_remove_subentry(entry, subentry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.data["config"]["phones"] == ""
+    assert hass.states.get("binary_sensor.carlos_connected") is None
+
+
+async def test_known_phone_skips_the_alert(
+    hass: HomeAssistant, camera, hass_client_no_auth
+) -> None:
+    camera.start()
+    entry = await setup_entry(hass, camera)
+    await add_phone(hass, entry)
+    await call(hass, "number", "set_value", "phone_wait", value=5)
+    client = await hass_client_no_auth()
+    with patch(
+        "homeassistant.components.ffmpeg.async_get_image", return_value=b"jpeg"
+    ) as grab:
+        # joins the Wi-Fi after the camera has seen its owner
+        await client.get("/api/webhook/abc123hook?state=1")
+        await hass.async_block_till_done()
+        assert grab.call_count == 1  # picture taken at once
+        assert state(hass, "event", "known_person") == "unknown"
+        camera.write("tmp/arp.test", f"192.168.0.21 {PHONE}\n")
+        await finish_check(hass, entry)
+    known = hass.states.get(entity(hass, "event", "known_person"))
+    assert known.attributes["phones"] == ["Carlos"]
+    assert state(hass, "event", "person_alert") == "unknown"
+    assert hass.states.get("binary_sensor.carlos_connected").state == "on"
+
+
+async def test_unknown_person_alerts_after_the_wait(hass: HomeAssistant, camera) -> None:
+    camera.start()
+    entry = await setup_entry(hass, camera)
+    await add_phone(hass, entry)
+    camera.write("tmp/arp.test", "192.168.0.22 a2:00:00:00:00:99\n")  # a stranger's
+    coordinator = entry.runtime_data
+    coordinator.phone_wait_s = 3
+    with patch(
+        "homeassistant.components.ffmpeg.async_get_image", return_value=b"jpeg"
+    ) as grab:
+        coordinator.async_notify_person()
+        coordinator.async_notify_person()  # one check at a time
+        await hass.async_block_till_done()
+        assert state(hass, "event", "person_alert") == "unknown"
+        await finish_check(hass, entry)
+        assert state(hass, "event", "person_alert") != "unknown"
+        await async_get_image(hass, entity(hass, "camera", "camera_main"))
+        assert grab.call_count == 1  # the alert carries the picture of the detection
+    assert state(hass, "event", "known_person") == "unknown"
+
+
+@pytest.mark.parametrize("failure", ["offline", "bad_answer"])
+async def test_failed_check_alerts(hass: HomeAssistant, camera, failure) -> None:
+    camera.start()
+    entry = await setup_entry(hass, camera)
+    await add_phone(hass, entry)
+    coordinator = entry.runtime_data
+    coordinator.phone_wait_s = 1
+    if failure == "offline":
+        camera.stop()
+    with (
+        patch("homeassistant.components.ffmpeg.async_get_image", return_value=None),
+        patch.object(coordinator.api, "phones", return_value=[{}])
+        if failure == "bad_answer"
+        else patch.object(coordinator, "cooldown_s", 60),
+    ):
+        coordinator.async_notify_person()
+        await finish_check(hass, entry)
+    assert coordinator._last_notified
+
+
+async def test_old_firmware_always_alerts(hass: HomeAssistant, camera) -> None:
+    camera.start()
+    entry = await setup_entry(hass, camera)
+    await add_phone(hass, entry)
+    camera.write("tmp/arp.test", f"192.168.0.21 {PHONE}\n")  # here, but not reported
+    coordinator = entry.runtime_data
+    coordinator.phone_wait_s = 0
+    with (
+        patch("homeassistant.components.ffmpeg.async_get_image", return_value=None),
+        patch.object(coordinator.api, "phones", side_effect=Y623Error("http 404")),
+    ):
+        coordinator.async_notify_person()
+        await finish_check(hass, entry)
+    assert state(hass, "event", "person_alert") != "unknown"
+    del coordinator.data["config"]["phones"]
+    assert (await add_phone(hass, entry, "Ana"))["reason"] == "old_firmware"
+
+
+async def test_reauth_and_reconfigure_reload(hass: HomeAssistant, camera) -> None:
+    camera.start()
+    entry = await setup_entry(hass, camera)
+    before = entry.runtime_data
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_HOST: "127.0.0.1", CONF_PORT: camera.port, CONF_HA_URL: "http://10.0.0.1:8123"},
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data is not before
+    assert entry.runtime_data.hook_url.startswith("http://10.0.0.1:8123")
+
+    before = entry.runtime_data
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_TOKEN: TOKEN}
+    )
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data is not before

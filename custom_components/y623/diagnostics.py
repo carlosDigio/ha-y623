@@ -7,7 +7,8 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import Y623ConfigEntry
 
-REDACT = {"token", "webhook_id", "hook", "ha_url", "host", "ip", "vpn_ip", "mac"}
+REDACT = {"token", "webhook_id", "hook", "ha_url", "host", "ip", "vpn_ip", "mac",
+          "phones"}
 
 
 async def async_get_config_entry_diagnostics(

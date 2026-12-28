@@ -62,6 +62,9 @@
       },
       "alert": {
         "name": "Alerta"
+      },
+      "phone": {
+        "name": "Conectado"
       }
     },
     "sensor": {
@@ -231,6 +234,9 @@
       },
       "mic_gain": {
         "name": "Ganancia del micrófono"
+      },
+      "phone_wait": {
+        "name": "Espera para reconocer teléfonos"
       }
     },
     "button": {
@@ -265,6 +271,56 @@
             }
           }
         }
+      },
+      "known_person": {
+        "name": "Persona conocida",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "known": "Conocida"
+            }
+          },
+          "phones": {
+            "name": "Teléfonos"
+          }
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "phone": {
+      "entry_type": "Teléfono conocido",
+      "initiate_flow": {
+        "user": "Añadir teléfono",
+        "reconfigure": "Cambiar teléfono"
+      },
+      "step": {
+        "user": {
+          "title": "Añadir teléfono",
+          "description": "Si este teléfono está en el Wi-Fi de la cámara, no se avisa al detectar a una persona. En el iPhone: Ajustes → Wi-Fi → (i) de esa red → Dirección Wi-Fi privada: Fija, y copia la dirección.",
+          "data": {
+            "name": "Nombre",
+            "address": "Dirección Wi-Fi (MAC) o IP"
+          }
+        },
+        "reconfigure": {
+          "title": "Cambiar teléfono",
+          "description": "Si este teléfono está en el Wi-Fi de la cámara, no se avisa al detectar a una persona. En el iPhone: Ajustes → Wi-Fi → (i) de esa red → Dirección Wi-Fi privada: Fija, y copia la dirección.",
+          "data": {
+            "name": "Nombre",
+            "address": "Dirección Wi-Fi (MAC) o IP"
+          }
+        }
+      },
+      "error": {
+        "invalid_address": "Escribe una MAC (a2:11:22:33:44:55) o una IP (192.168.0.20).",
+        "duplicate": "Ese teléfono ya está en la lista.",
+        "empty_name": "Escribe un nombre."
+      },
+      "abort": {
+        "reconfigure_successful": "Teléfono actualizado.",
+        "too_many": "La cámara admite 10 teléfonos como máximo.",
+        "old_firmware": "La cámara necesita una versión de firmware que reconozca teléfonos."
       }
     }
   }
