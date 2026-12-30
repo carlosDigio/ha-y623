@@ -9,9 +9,10 @@ import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -21,6 +22,7 @@ from .const import (
     CONF_HA_URL,
     CONF_WEBHOOK_ID,
     DOMAIN,
+    MISSED_S,
     PHONE_POLL_S,
     PHONE_RECENT_S,
     SIGNAL_DETECTION,
@@ -68,6 +70,7 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_notified: datetime | None = None
         self._last_push: datetime | None = None
         self._seen_person_last: int | None = None
+        self._start_pending = False
 
     @property
     def hook_url(self) -> str:
@@ -111,6 +114,19 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.async_notify_person()
 
     @callback
+    def async_check_restart(self) -> None:
+        """Alert about a person who appeared while Home Assistant restarted.
+
+        Only for the first setup since the start: a reload misses nothing new.
+        """
+        if self.hass.data.get(f"{DOMAIN}_started_{self.config_entry.entry_id}"):
+            return
+        self.hass.data[f"{DOMAIN}_started_{self.config_entry.entry_id}"] = True
+        last = self.data.get("last_detection") or 0
+        if last and 0 <= dt_util.utcnow().timestamp() - last <= MISSED_S:
+            self.async_notify_person()
+
+    @callback
     def async_push(self, present: bool) -> None:
         """Handle the camera's webhook call."""
         self.pushed_person = present
@@ -143,6 +159,14 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def async_notify_person(self) -> None:
         """Alert about a person, unless a known phone turns out to be there."""
+        if self.hass.state is not CoreState.running:
+            # the automations that forward the alert are not loaded yet
+            if not self._start_pending:
+                self._start_pending = True
+                self.config_entry.async_on_unload(
+                    async_at_started(self.hass, self._async_started)
+                )
+            return
         if not self._may_notify():
             return
         if self._phone_check and not self._phone_check.done():
@@ -156,6 +180,11 @@ class Y623Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._phone_check = self.config_entry.async_create_background_task(
             self.hass, self._async_check_phones(), "y623 known phones"
         )
+
+    @callback
+    def _async_started(self, _hass: HomeAssistant) -> None:
+        self._start_pending = False
+        self.async_notify_person()
 
     @callback
     def _alert(self) -> None:

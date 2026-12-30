@@ -9,5 +9,5 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/carlosDigio/ha-y623/issues",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

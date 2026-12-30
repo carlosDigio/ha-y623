@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess
+import time
 from unittest.mock import patch
 
 import pytest
@@ -20,7 +21,8 @@ from homeassistant.components.camera import async_get_image, async_get_stream_so
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_TOKEN
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -161,6 +163,44 @@ async def test_person_events(
     freezer.tick(15 * 60)
     await push(1)
     assert state(hass, "event", "person_alert") != first
+
+
+@pytest.mark.parametrize("pushed", [False, True])
+async def test_person_during_restart(
+    hass: HomeAssistant, camera, hass_client_no_auth, pushed: bool
+) -> None:
+    """The alert waits until the automations that forward it are loaded."""
+    if not pushed:
+        camera.write("tmp/person.state", f"person=1\nperson_last={int(time.time()) - 60}\n")
+    camera.start()
+    hass.set_state(CoreState.starting)
+    entry = await setup_entry(hass, camera)
+    if pushed:
+        client = await hass_client_no_auth()
+        for _ in range(2):
+            await client.get("/api/webhook/abc123hook?state=1")
+        await hass.async_block_till_done()
+    assert state(hass, "event", "person_alert") == "unknown"
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    first = state(hass, "event", "person_alert")
+    assert first != "unknown"
+
+    # a reload does not repeat it
+    with patch(
+        "custom_components.y623.coordinator.Y623Coordinator.async_notify_person"
+    ) as notify:
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        notify.assert_not_called()
+
+
+async def test_old_person_after_restart(hass: HomeAssistant, camera) -> None:
+    camera.write("tmp/person.state", f"person=0\nperson_last={int(time.time()) - 900}\n")
+    camera.start()
+    await setup_entry(hass, camera)
+    assert state(hass, "event", "person_alert") == "unknown"
 
 
 async def test_offline_alert_and_usage(

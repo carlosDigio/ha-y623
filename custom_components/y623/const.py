@@ -17,6 +17,7 @@ CONF_ADDRESS = "address"
 MAX_PHONES = 10  # limit of the camera
 PHONE_RECENT_S = 45  # heard this recently: counts as being there
 PHONE_POLL_S = 2
+MISSED_S = 300  # after a restart, alert about a detection this recent
 
 SIGNAL_PERSON = "y623_person_{}"
 SIGNAL_KNOWN = "y623_known_{}"
