@@ -127,6 +127,10 @@ async def test_entities_and_controls(hass: HomeAssistant, camera) -> None:
     assert "mic=0" in ctl and "fps=12" in ctl and "event=1" in ctl
     assert "threshold=60" in camera.read("tmp/y623/persond.ctl")
     assert camera.read("tmp/camrtsp.ctl") == "mode=night\n"
+    assert state(hass, "switch", "lens_correction") == "off"
+    await call(hass, "switch", "turn_on", "lens_correction")
+    assert state(hass, "switch", "lens_correction") == "on"
+    assert "-L f1100" in camera.read("tmp/y623/camrtsp.args")
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert TOKEN not in str(diagnostics) and "abc123hook" not in str(diagnostics)
