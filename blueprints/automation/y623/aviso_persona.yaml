@@ -15,6 +15,10 @@ blueprint:
       name: Acción de notificación
       description: Por ejemplo notify.mobile_app_iphone
       selector: {text: {}}
+    titulo:
+      name: Título del aviso
+      default: Cámara Y623
+      selector: {text: {}}
     carpeta:
       name: Carpeta multimedia
       description: La carpeta «local» de Multimedia en el servidor
@@ -36,7 +40,7 @@ actions:
     continue_on_error: true
   - action: !input movil
     data:
-      title: Garaje
+      title: !input titulo
       message: "[{{ now().strftime('%H:%M') }}] Persona detectada"
       data:
         image: /media/local/y623_persona.jpg

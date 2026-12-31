@@ -96,7 +96,7 @@ class Y623ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _address_schema(self, values: Mapping[str, Any]) -> dict:
         return {
-            vol.Required(CONF_HOST, default=values.get(CONF_HOST, "10.5.5.3")): str,
+            vol.Required(CONF_HOST, default=values.get(CONF_HOST, vol.UNDEFINED)): str,
             vol.Required(CONF_PORT, default=values.get(CONF_PORT, DEFAULT_PORT)): int,
             vol.Optional(
                 CONF_HA_URL,
@@ -120,7 +120,7 @@ class Y623ConfigFlow(ConfigFlow, domain=DOMAIN):
                 title = data.pop(CONF_NAME)
                 return self.async_create_entry(title=title, data=data)
         schema = {
-            vol.Required(CONF_NAME, default=values.get(CONF_NAME, "Garaje")): str,
+            vol.Required(CONF_NAME, default=values.get(CONF_NAME, "Y623")): str,
             **self._address_schema(values),
             vol.Required(CONF_TOKEN): str,
         }

@@ -11,6 +11,10 @@ blueprint:
       name: Acción de notificación
       description: Por ejemplo notify.mobile_app_iphone
       selector: {text: {}}
+    titulo:
+      name: Título del aviso
+      default: Cámara Y623
+      selector: {text: {}}
 triggers:
   - trigger: state
     entity_id: !input alerta
@@ -19,7 +23,7 @@ triggers:
 actions:
   - action: !input movil
     data:
-      title: Garaje
+      title: !input titulo
       message: >
         Problema en la cámara: {{ state_attr(trigger.entity_id, 'problems') | join(', ') }}
 mode: single

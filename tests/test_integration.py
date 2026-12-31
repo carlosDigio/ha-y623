@@ -37,7 +37,7 @@ async def setup_entry(hass: HomeAssistant, camera) -> MockConfigEntry:
     assert await async_setup_component(hass, "media_source", {})
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Garaje",
+        title="Y623",
         unique_id="98:03:cf:00:00:01",
         data={
             CONF_HOST: "127.0.0.1",
@@ -79,7 +79,7 @@ async def test_config_flow(hass: HomeAssistant, camera) -> None:
         DOMAIN, context={"source": SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
-    user = {CONF_NAME: "Garaje", CONF_HOST: "127.0.0.1", CONF_PORT: camera.port,
+    user = {CONF_NAME: "Y623", CONF_HOST: "127.0.0.1", CONF_PORT: camera.port,
             CONF_HA_URL: HA_URL, CONF_TOKEN: "x" * 32}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user)
     assert result["errors"] == {"base": "invalid_auth"}
@@ -238,7 +238,7 @@ async def test_recordings(hass: HomeAssistant, camera, hass_client) -> None:
     camera.start()
     entry = await setup_entry(hass, camera)
     root = await media_source.async_browse_media(hass, f"media-source://{DOMAIN}")
-    assert [c.title for c in root.children] == ["Garaje"]
+    assert [c.title for c in root.children] == ["Y623"]
     folder = await media_source.async_browse_media(
         hass, f"media-source://{DOMAIN}/{entry.entry_id}"
     )
@@ -379,7 +379,7 @@ def test_sound_is_aligned_to_the_video(tmp_path) -> None:
 PHONE = "a2:11:22:33:44:55"
 
 
-async def add_phone(hass, entry, name=" Carlos ", address="A2-11-22-33-44-55"):
+async def add_phone(hass, entry, name=" Eva ", address="A2-11-22-33-44-55"):
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "phone"), context={"source": SOURCE_USER}
     )
@@ -408,10 +408,10 @@ async def test_phone_list(hass: HomeAssistant, camera) -> None:
     assert (await add_phone(hass, entry, "Otro"))["errors"] == {"address": "duplicate"}
     await add_phone(hass, entry, "Ana", "192.168.0.30")
     coordinator = entry.runtime_data
-    assert coordinator.phones == {PHONE: "Carlos", "192.168.0.30": "Ana"}
+    assert coordinator.phones == {PHONE: "Eva", "192.168.0.30": "Ana"}
     assert coordinator.data["config"]["phones"] == f"{PHONE},192.168.0.30"
     assert f"phones={PHONE},192.168.0.30\n" in camera.read("tmp/y623/settings")
-    assert hass.states.get("binary_sensor.carlos_connected").state == "off"
+    assert hass.states.get("binary_sensor.eva_connected").state == "off"
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert PHONE not in str(diagnostics)
 
@@ -431,7 +431,7 @@ async def test_phone_list(hass: HomeAssistant, camera) -> None:
         hass.config_entries.async_remove_subentry(entry, subentry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.runtime_data.data["config"]["phones"] == ""
-    assert hass.states.get("binary_sensor.carlos_connected") is None
+    assert hass.states.get("binary_sensor.eva_connected") is None
 
 
 async def test_known_phone_skips_the_alert(
@@ -453,9 +453,9 @@ async def test_known_phone_skips_the_alert(
         camera.write("tmp/arp.test", f"192.168.0.21 {PHONE}\n")
         await finish_check(hass, entry)
     known = hass.states.get(entity(hass, "event", "known_person"))
-    assert known.attributes["phones"] == ["Carlos"]
+    assert known.attributes["phones"] == ["Eva"]
     assert state(hass, "event", "person_alert") == "unknown"
-    assert hass.states.get("binary_sensor.carlos_connected").state == "on"
+    assert hass.states.get("binary_sensor.eva_connected").state == "on"
 
 
 async def test_unknown_person_alerts_after_the_wait(hass: HomeAssistant, camera) -> None:
